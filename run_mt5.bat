@@ -61,6 +61,13 @@ if errorlevel 1 (
     echo [Launcher] Searching for installed MetaTrader 5 terminal to auto-launch...
     set "FOUND_MT5="
     if defined MT5_PATH if exist "!MT5_PATH!" set "FOUND_MT5=!MT5_PATH!"
+    if "!FOUND_MT5!"=="" if exist "R:\MT5_Instances\Tradeify_10K\terminal64.exe" set "FOUND_MT5=R:\MT5_Instances\Tradeify_10K\terminal64.exe"
+    if "!FOUND_MT5!"=="" if exist "R:\MT5_Instances\MT5_2_FushionMarkets\terminal64.exe" set "FOUND_MT5=R:\MT5_Instances\MT5_2_FushionMarkets\terminal64.exe"
+    if "!FOUND_MT5!"=="" (
+        for /d %%D in ("R:\MT5_Instances\*") do (
+            if exist "%%D\terminal64.exe" set "FOUND_MT5=%%D\terminal64.exe"
+        )
+    )
     if "!FOUND_MT5!"=="" if exist "C:\Program Files\MetaTrader 5\terminal64.exe" set "FOUND_MT5=C:\Program Files\MetaTrader 5\terminal64.exe"
     if "!FOUND_MT5!"=="" if exist "C:\Program Files (x86)\MetaTrader 5\terminal64.exe" set "FOUND_MT5=C:\Program Files (x86)\MetaTrader 5\terminal64.exe"
     if "!FOUND_MT5!"=="" (

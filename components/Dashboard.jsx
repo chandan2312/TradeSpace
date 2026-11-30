@@ -1983,6 +1983,7 @@ export default function Dashboard() {
                       syncedCrosshair={syncedCrosshair}
                       setSyncedCrosshair={setSyncedCrosshair}
                       biasData={biasData}
+                      isLooping={Boolean(isLooping && layout === "1")}
                     />
                   </div>
                 );
@@ -2143,9 +2144,10 @@ export default function Dashboard() {
 
       {marketBiasOpen && (
         <BiasPanel
-          enabled={biasEnabled}
+          enabled={true}
           symbols={biasSymbols}
           biasData={biasData}
+          onBiasLoaded={(newData) => setBiasData(newData)}
           onJump={(s) => { setMarketBiasOpen(false); changeSymbol(s); }}
           onClose={() => setMarketBiasOpen(false)}
           onOpenCorrelated={() => { setMarketBiasOpen(false); setCorrelatedOpen(true); }}

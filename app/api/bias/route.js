@@ -122,7 +122,11 @@ async function executeBiasCalculation(symbols, rawSyms, key) {
         session: check.slot?.name || "Off-Session",
         reason: check.reason || "Outside active trading hours.",
         drives: [],
+        factors: [],
+        layers: {},
+        confidence: 0,
         dampeners: [{ tag: "OFF_SESSION", text: check.reason || "Outside active hours" }],
+        damps: [{ label: "OFF_SESSION", note: check.reason || "Outside active hours", mult: 1 }],
         pillars: { htf: 0, intraday: 0, liquidity: 0, context: 0 },
       });
     }

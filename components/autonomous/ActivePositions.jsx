@@ -116,7 +116,7 @@ export default function ActivePositions({
           }}
         >
           <Shield size={13} style={{ color: "var(--purple, #c084fc)" }} />
-          <span>TradeProp Mode (Safe 1.5R–3.0R)</span>
+          <span>TradeProp Mode (Safe 1.0R–3.0R)</span>
           <span
             style={{
               fontSize: 9.5,
@@ -730,7 +730,7 @@ function StandaloneDefaultTradeCard({
 }
 
 // ============================================================================
-// STANDALONE TRADEPROP CARD (Prop-Firm Safe 1.5R–3.0R Bracket)
+// STANDALONE TRADEPROP CARD (Dynamic Structural Target Pipeline)
 // ============================================================================
 function StandalonePropTradeCard({
   trade,
@@ -789,7 +789,7 @@ function StandalonePropTradeCard({
   maxExcursion = Math.max(currentProgress, maxExcursion);
 
   const is1RReached = trade.isHalfRisk || trade.isBreakeven || peakR >= 1.0;
-  const is1_5RReached = trade.isBreakeven || peakR >= 1.5;
+  const is1_5RReached = trade.isBreakeven || (trade.targetRR >= 3.0 ? peakR >= 2.0 : peakR >= 1.5);
 
   // Horizon tag
   const isSwing =
@@ -862,7 +862,7 @@ function StandalonePropTradeCard({
               gap: 4,
             }}
           >
-            <Shield size={11} /> TRADEPROP · PROP-FIRM SAFE (1.5R–3.0R)
+            <Shield size={11} /> TRADEPROP · PROP-FIRM SAFE (1.0R–3.0R)
           </span>
 
           <span
@@ -1009,7 +1009,7 @@ function StandalonePropTradeCard({
 
       {/* 2. Strategy Logic Descriptor */}
       <div style={{ fontSize: 11, color: "var(--muted)", lineHeight: 1.4 }}>
-        <strong>Execution Model:</strong> 1.0R halves risk (SL to -0.5R) · 1.5R moves SL to Breakeven · Target {targetRR}R (1.5R–3.0R safe bracket full exit)
+        <strong>Execution Model:</strong> 0.7R halves risk (SL to -0.5R) · 1.0R moves SL to Breakeven · Target {targetRR}R (1.0R–3.0R safe bracket full exit)
       </div>
 
       {/* 3. Landmark Callout */}
@@ -1117,7 +1117,7 @@ function StandalonePropTradeCard({
             border: is1_5RReached ? "1px solid rgba(34, 197, 94, 0.3)" : "1px solid transparent",
           }}
         >
-          {is1_5RReached ? "✓ 1.5R (SL to BE)" : "1.5R (Move BE)"}
+          {is1_5RReached ? "✓ Breakeven" : "SL to BE"}
         </div>
         <div
           style={{

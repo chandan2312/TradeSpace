@@ -586,7 +586,7 @@ export default function StagedQueue({
                         border: "1px solid rgba(168, 85, 247, 0.3)",
                       }}
                     >
-                      PROP SAFE (1.5R–3.0R)
+                      DYNAMIC STRUCTURAL TARGET
                     </span>
                     {(trade.lastRefinedAt || trade.events?.some((e) => e.type === "STAGED_REFINED")) && (
                       <span
@@ -858,7 +858,7 @@ export default function StagedQueue({
                 >
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 4 }}>
                     <span style={{ fontWeight: 800, color: "var(--purple, #c084fc)", fontSize: 9.5, display: "inline-flex", alignItems: "center", gap: 4 }}>
-                      <Shield size={11} /> PROP-FIRM SAFE (1.5R–3.0R BRACKET)
+                      <Shield size={11} /> DYNAMIC STRUCTURAL TARGET
                     </span>
                     {(trade.magicNumber || routingProp?.magicNumber) && (
                       <span style={{ color: "var(--purple, #c084fc)", fontWeight: 700, fontSize: 8.5 }}>

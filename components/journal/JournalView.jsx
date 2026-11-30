@@ -633,13 +633,17 @@ export default function JournalView() {
         if (!selectedModels.includes("prop_firm_safe")) return false;
       }
 
-      // 3. Outcome multi-select filter (treats ±0.25R as BREAKEVEN)
+      // 3. Outcome multi-select filter (treats BE protection or ±0.30R as BREAKEVEN)
       const ar = Number(t.actualR ?? t.realizedR ?? 0);
       let effOutcome = t.outcome || "OPEN";
       if (effOutcome !== "OPEN") {
-        if (ar > 0.25) effOutcome = "WIN";
-        else if (ar < -0.25) effOutcome = "LOSS";
-        else effOutcome = "BREAKEVEN";
+        if (t.isBreakeven || t.status === "closed_be" || t.outcome === "BREAKEVEN" || (ar >= -0.30 && ar <= 0.30)) {
+          effOutcome = "BREAKEVEN";
+        } else if (ar > 0.25 || t.status === "closed_tp") {
+          effOutcome = "WIN";
+        } else {
+          effOutcome = "LOSS";
+        }
       }
       if (selectedOutcomes.length > 0 && !selectedOutcomes.includes(effOutcome)) return false;
 
@@ -765,9 +769,13 @@ export default function JournalView() {
           const ar = Number(params.data?.actualR ?? params.data?.realizedR ?? 0);
           let out = params.value || params.data?.outcome || "OPEN";
           if (out !== "CANCELLED" && out !== "OPEN") {
-            if (ar > 0.25) out = "WIN";
-            else if (ar < -0.25) out = "LOSS";
-            else out = "BREAKEVEN";
+            if (params.data?.isBreakeven || params.data?.status === "closed_be" || params.data?.outcome === "BREAKEVEN" || (ar >= -0.30 && ar <= 0.30)) {
+              out = "BREAKEVEN";
+            } else if (ar > 0.25 || params.data?.status === "closed_tp") {
+              out = "WIN";
+            } else {
+              out = "LOSS";
+            }
           }
 
           let bg = "rgba(255, 255, 255, 0.08)";
@@ -814,14 +822,14 @@ export default function JournalView() {
         filter: "agNumberColumnFilter",
         cellStyle: (params) => {
           const v = Number(params.value);
-          const isBE = v >= -0.25 && v <= 0.25;
+          const isBE = params.data?.isBreakeven || params.data?.status === "closed_be" || params.data?.outcome === "BREAKEVEN" || (v >= -0.30 && v <= 0.30);
           if (isBE) return { color: "var(--muted)", fontWeight: "700", fontFamily: "monospace" };
           if (v > 0.25) return { color: "var(--green)", fontWeight: "800", fontFamily: "monospace", backgroundColor: "rgba(38, 166, 154, 0.08)" };
           return { color: "var(--red)", fontWeight: "800", fontFamily: "monospace", backgroundColor: "rgba(239, 83, 80, 0.08)" };
         },
         valueFormatter: (params) => {
           const v = Number(params.value);
-          const isBE = v >= -0.25 && v <= 0.25;
+          const isBE = params.data?.isBreakeven || params.data?.status === "closed_be" || params.data?.outcome === "BREAKEVEN" || (v >= -0.30 && v <= 0.30);
           if (isBE) return "0.00 AR (BE)";
           if (!Number.isFinite(v)) return "-";
           return v > 0 ? `+${v.toFixed(2)} AR` : `${v.toFixed(2)} AR`;
@@ -1799,15 +1807,19 @@ export default function JournalView() {
                     const ir = Number(t.idealR ?? t.targetRR ?? 0);
                     const pnl = Number(t.realizedPnlUsd ?? 0);
 
-                    // Classify outcome (-0.25R to +0.25R or explicit BREAKEVEN treated strictly as BREAKEVEN)
+                    // Classify outcome (explicit BREAKEVEN, status closed_be, or ±0.30R treated strictly as BREAKEVEN)
                     let out = t.outcome || "OPEN";
                     if (out !== "CANCELLED" && out !== "OPEN") {
-                      if (ar > 0.25) out = "WIN";
-                      else if (ar < -0.25) out = "LOSS";
-                      else out = "BREAKEVEN";
+                      if (t.isBreakeven || t.status === "closed_be" || t.outcome === "BREAKEVEN" || (ar >= -0.30 && ar <= 0.30)) {
+                        out = "BREAKEVEN";
+                      } else if (ar > 0.25 || t.status === "closed_tp") {
+                        out = "WIN";
+                      } else {
+                        out = "LOSS";
+                      }
                     }
 
-                    const isBE = out === "BREAKEVEN" || (ar >= -0.25 && ar <= 0.25);
+                    const isBE = out === "BREAKEVEN" || t.isBreakeven || t.status === "closed_be" || (ar >= -0.30 && ar <= 0.30);
 
                     return (
                       <tr

@@ -20,9 +20,10 @@ const PHASE = {
 const scoreColor = (s) =>
   s > 15 ? "var(--green)" : s < -15 ? "var(--red)" : "var(--muted)";
 
-export default function BiasPanel({ enabled = true, symbols, onJump, onClose, onOpenCorrelated, biasData = null }) {
+export default function BiasPanel({ enabled = true, symbols, onJump, onClose, onOpenCorrelated, biasData = null, onBiasLoaded = null }) {
   const [data, setData] = useState(() => biasData || null);
   const [loading, setLoading] = useState(() => !biasData);
+  const [error, setError] = useState(null);
   const [filter, setFilter] = useState("ALL");
   const timer = useRef(null);
   const lastLoadAtRef = useRef(0);
@@ -33,31 +34,40 @@ export default function BiasPanel({ enabled = true, symbols, onJump, onClose, on
     if (biasData) {
       setData(biasData);
       setLoading(false);
+      setError(null);
     }
   }, [biasData]);
 
   const load = useCallback(async (force = false) => {
-    if (!enabled) {
-      setData(null);
-      return;
-    }
     const now = Date.now();
-    if (!force && (now - lastLoadAtRef.current < 10_000)) return;
+    if (!force && (now - lastLoadAtRef.current < 4_000)) return;
     lastLoadAtRef.current = now;
 
-    if (!biasDataRef.current && !data) setLoading(true);
+    setLoading(true);
+    setError(null);
     try {
       const res = await fetch(`/api/bias?symbols=ALL${force ? "&force=1" : ""}`);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: Failed to fetch market bias`);
+      }
       const body = await res.json();
-      if (body.ok) setData(body);
-    } catch { /* keep last read */ }
-    setLoading(false);
-  }, [enabled]);
+      if (body.ok && Array.isArray(body.symbols)) {
+        setData(body);
+        onBiasLoaded?.(body);
+      } else {
+        setError(body.error || "Failed to load market bias data");
+      }
+    } catch (err) {
+      setError(err?.message || "Connection error to bias engine");
+    } finally {
+      setLoading(false);
+    }
+  }, [onBiasLoaded]);
 
   useEffect(() => {
     // Only perform initial fetch if biasData wasn't already passed down from parent
     if (!biasDataRef.current) {
-      load();
+      load(false);
     }
     clearInterval(timer.current);
     timer.current = setInterval(() => load(false), REFRESH_MS);
@@ -71,22 +81,25 @@ export default function BiasPanel({ enabled = true, symbols, onJump, onClose, on
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const filteredSymbols = React.useMemo(() => {
-    if (!data) return [];
-    // only watchlist/open-pane symbols are SHOWN — the full-market scan stays
-    // backend-side (currency strength, categories, group confirmation)
-    const norm = (s) => s.replace(/[._-].*$/, "").replace(/m$/, "").toUpperCase();
-    const watch = new Set((symbols || []).map(norm));
-    let syms = watch.size ? data.symbols.filter((s) => watch.has(norm(s.symbol))) : data.symbols;
+  const norm = useCallback((s) => String(s || "").replace(/[._-].*$/, "").replace(/m$/, "").toUpperCase(), []);
+  const watchlistSet = useMemo(() => new Set((symbols || []).map(norm)), [symbols, norm]);
+  const hasWatchlist = watchlistSet.size > 0;
+
+  const filteredSymbols = useMemo(() => {
+    if (!data?.symbols) return [];
+    let syms = data.symbols;
     if (filter === "TOP") {
       syms = syms.filter(s => Math.abs(s.score) >= 15 || s.setup);
+    } else if (filter === "WATCHLIST") {
+      const matched = syms.filter((s) => watchlistSet.has(norm(s.symbol || s.canonical)));
+      syms = matched.length > 0 ? matched : syms;
     } else if (filter !== "ALL") {
-      const cat = data.categories.find(c => c.id === filter);
-      if (cat) syms = syms.filter(s => cat.members.includes(s.symbol));
+      const cat = (data.categories || []).find(c => c.id === filter);
+      if (cat?.members) syms = syms.filter(s => cat.members.includes(s.symbol || s.canonical));
     }
     // Sort by absolute score so highest momentum/trend is on top
-    return syms.slice().sort((a, b) => Math.abs(b.score) - Math.abs(a.score));
-  }, [data, filter]);
+    return syms.slice().sort((a, b) => Math.abs(b.score || 0) - Math.abs(a.score || 0));
+  }, [data, filter, watchlistSet, norm]);
 
   return (
     <div
@@ -133,10 +146,30 @@ export default function BiasPanel({ enabled = true, symbols, onJump, onClose, on
                   <Loader2 size={28} className="spin" style={{ color: "var(--accent)" }} />
                   <div style={{ fontSize: 13 }}>Scanning market structure...</div>
                 </>
-              ) : !enabled ? (
-                <div style={{ textAlign: "center", fontSize: 13 }}>Bias Engine is currently OFF.<br/>Enable it in the top menu.</div>
+              ) : error ? (
+                <div style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+                  <AlertTriangle size={24} style={{ color: "var(--orange)" }} />
+                  <div style={{ fontSize: 13, color: "var(--text)" }}>Unable to load Master Market Bias</div>
+                  <div style={{ fontSize: 11, color: "var(--muted)" }}>{error}</div>
+                  <button
+                    className="ghost"
+                    onClick={() => load(true)}
+                    style={{ marginTop: 8, padding: "4px 14px", fontSize: 12, background: "var(--accent)", color: "#fff", borderRadius: 4 }}
+                  >
+                    Retry Scan
+                  </button>
+                </div>
               ) : (
-                "No data"
+                <div style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+                  <div style={{ fontSize: 13 }}>No bias data available</div>
+                  <button
+                    className="ghost"
+                    onClick={() => load(true)}
+                    style={{ marginTop: 4, padding: "4px 14px", fontSize: 12, background: "var(--accent)", color: "#fff", borderRadius: 4 }}
+                  >
+                    Scan Now
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -146,7 +179,7 @@ export default function BiasPanel({ enabled = true, symbols, onJump, onClose, on
               <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0 18px" }}>
                 {data.risk && <RiskGauge risk={data.risk} />}
                 <div style={{ flex: 1, minWidth: 260 }}>
-                  <CategoryChips categories={data.categories} activeFilter={filter} onFilter={setFilter} />
+                  <CategoryChips categories={data.categories} activeFilter={filter} onFilter={setFilter} hasWatchlist={hasWatchlist} />
                 </div>
                 {data.currencyStrength?.length > 1 && (
                   <div style={{ minWidth: 320 }}>
@@ -183,7 +216,7 @@ export default function BiasPanel({ enabled = true, symbols, onJump, onClose, on
 
 const fmtS = (v) => `${v > 0 ? "+" : ""}${v}`;
 
-function CategoryChips({ categories, activeFilter, onFilter }) {
+function CategoryChips({ categories = [], activeFilter, onFilter, hasWatchlist = false }) {
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: "2px 12px 6px" }}>
       <button
@@ -196,6 +229,19 @@ function CategoryChips({ categories, activeFilter, onFilter }) {
       >
         ALL
       </button>
+      {hasWatchlist && (
+        <button
+          onClick={() => onFilter("WATCHLIST")}
+          style={{
+            fontSize: 10, padding: "2px 7px", borderRadius: 10, cursor: "pointer",
+            border: activeFilter === "WATCHLIST" ? "1px solid var(--accent)" : "1px solid var(--border)",
+            color: activeFilter === "WATCHLIST" ? "#fff" : "var(--accent)",
+            background: activeFilter === "WATCHLIST" ? "var(--accent)" : "var(--panel-2)", fontWeight: 600,
+          }}
+        >
+          ⭐ WATCHLIST
+        </button>
+      )}
       <button
         onClick={() => onFilter("TOP")}
         style={{
@@ -206,11 +252,11 @@ function CategoryChips({ categories, activeFilter, onFilter }) {
       >
         🔥 TOP CHOICES
       </button>
-      {categories.map((c) => (
+      {(categories || []).map((c) => (
         <button
           key={c.id}
           onClick={() => onFilter(c.id)}
-          title={`${c.label}: ${fmtS(c.score)} · ${c.alignment}% aligned · ${c.members.join(", ")}`}
+          title={`${c.label}: ${fmtS(c.score)} · ${c.alignment}% aligned · ${(c.members || []).join(", ")}`}
           style={{
             fontSize: 10, padding: "2px 7px", borderRadius: 10, cursor: "pointer",
             border: activeFilter === c.id ? "1px solid var(--brand)" : "1px solid var(--border)", 
@@ -219,7 +265,7 @@ function CategoryChips({ categories, activeFilter, onFilter }) {
           }}
         >
           {c.label} {fmtS(c.score)}
-          {c.members.length > 1 && <span style={{ opacity: 0.55, fontWeight: 400 }}> · {c.alignment}%</span>}
+          {(c.members || []).length > 1 && <span style={{ opacity: 0.55, fontWeight: 400 }}> · {c.alignment}%</span>}
         </button>
       ))}
     </div>
@@ -574,7 +620,7 @@ function SymbolRow({ r, expanded, onToggle, onJump }) {
           {fmtS(r.score)}
         </span>
         <span className="muted num" style={{ fontSize: 9, minWidth: 24, textAlign: "right" }} title="Confidence">
-          {r.confidence}%
+          {r.confidence != null ? `${r.confidence}%` : "–"}
         </span>
       </div>
 
@@ -651,18 +697,20 @@ function SymbolRow({ r, expanded, onToggle, onJump }) {
           )}
 
           {/* per-TF structure line */}
-          <div className="muted num" style={{ marginBottom: 5 }}>
-            {Object.entries(r.layers).map(([tf, l]) => (
-              <span key={tf} style={{ marginRight: 8 }} title={l.note}>
-                {tf} <b style={{ color: l.dir > 0 ? "var(--green)" : l.dir < 0 ? "var(--red)" : "var(--muted)" }}>
-                  {l.dir > 0 ? "↑" : l.dir < 0 ? "↓" : "–"}
-                </b>
-              </span>
-            ))}
-          </div>
+          {r.layers && Object.keys(r.layers).length > 0 && (
+            <div className="muted num" style={{ marginBottom: 5 }}>
+              {Object.entries(r.layers).map(([tf, l]) => (
+                <span key={tf} style={{ marginRight: 8 }} title={l.note}>
+                  {tf} <b style={{ color: l.dir > 0 ? "var(--green)" : l.dir < 0 ? "var(--red)" : "var(--muted)" }}>
+                    {l.dir > 0 ? "↑" : l.dir < 0 ? "↓" : "–"}
+                  </b>
+                </span>
+              ))}
+            </div>
+          )}
 
           {/* drives */}
-          {r.factors.map((f, i) => (
+          {(r.factors || []).map((f, i) => (
             <div key={i} style={{ display: "flex", gap: 6, padding: "1.5px 0", alignItems: "baseline" }}>
               <span style={{ color: f.dir > 0 ? "var(--green)" : f.dir < 0 ? "var(--red)" : "var(--muted)", width: 10 }}>
                 {f.dir > 0 ? "▲" : f.dir < 0 ? "▼" : "•"}
@@ -679,12 +727,12 @@ function SymbolRow({ r, expanded, onToggle, onJump }) {
           ))}
 
           {/* dampeners — the "bad" ledger */}
-          {r.damps?.map((d, i) => (
+          {(r.damps || []).map((d, i) => (
             <div key={i} style={{ display: "flex", gap: 6, padding: "1.5px 0", alignItems: "baseline", color: "var(--orange)" }}>
               <span style={{ width: 10 }}>⚠</span>
               <span>{d.label}</span>
               <span className="muted" style={{ fontSize: 9.5 }}>{d.note}</span>
-              <span className="num" style={{ marginLeft: "auto", fontSize: 9.5 }}>−{Math.round((1 - d.mult) * 100)}%</span>
+              <span className="num" style={{ marginLeft: "auto", fontSize: 9.5 }}>−{Math.round((1 - (d.mult ?? 1)) * 100)}%</span>
             </div>
           ))}
         </div>

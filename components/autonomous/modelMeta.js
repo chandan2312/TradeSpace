@@ -59,14 +59,25 @@ export const MODEL_META_REGISTRY = {
   },
   judas_swing: {
     id: "judas_swing",
-    badge: "Judas Swing",
-    name: "London Judas Swing Reversal",
-    short: "Judas Swing",
+    badge: "Asian Judas",
+    name: "Macro-Aligned Asian Judas Drive",
+    short: "Asian Judas",
     color: "#f43f5e", // Rose / Crimson
     bg: "rgba(244, 63, 94, 0.14)",
     border: "rgba(244, 63, 94, 0.35)",
     icon: "🗡",
-    description: "London Open Asian Range Sweep → Displaced MSS Reversal",
+    description: "Frankfurt & London Open Asian Range Sweep → Displaced MSS Reversal",
+  },
+  ny_judas_drive: {
+    id: "ny_judas_drive",
+    badge: "NY Judas",
+    name: "Macro-Aligned New York Judas Drive",
+    short: "NY Judas",
+    color: "#ec4899", // Vivid Pink / Fuchsia
+    bg: "rgba(236, 72, 153, 0.14)",
+    border: "rgba(236, 72, 153, 0.35)",
+    icon: "🗽",
+    description: "New York AM Open London Range Sweep → Displaced MSS Reversal",
   },
   smt_divergence_sweep: {
     id: "smt_divergence_sweep",
@@ -100,6 +111,18 @@ export const MODEL_META_REGISTRY = {
     border: "rgba(245, 158, 11, 0.35)",
     icon: "☀️",
     description: "Daily Open Manipulation → Intraday Displacement Reclaim",
+  },
+  pdh_pdl_trap: {
+    id: "pdh_pdl_trap",
+    badge: "PDH/PDL Trap (Grade B)",
+    name: "Previous Day High/Low Breakout Trap",
+    short: "PDH/PDL Trap",
+    color: "#f97316", // Amber / Warm Orange
+    bg: "rgba(249, 115, 22, 0.14)",
+    border: "rgba(249, 115, 22, 0.35)",
+    icon: "🪤",
+    description: "Grade B Secondary Model: Previous Day High/Low False Raid → 15M Displacement Reclaim → Opposing Boundary Target",
+    grade: "B",
   },
   blended_sweet_spot: {
     id: "blended_sweet_spot",
@@ -159,6 +182,9 @@ export function resolveModelMeta(input) {
   if (Boolean(input?.isBlended) || s.includes("blend") || s.includes("+")) {
     return MODEL_META_REGISTRY.blended_sweet_spot;
   }
+  if (s.includes("ny_judas") || s.includes("ny_sweep") || s.includes("new_york")) {
+    return MODEL_META_REGISTRY.ny_judas_drive;
+  }
   if (s.includes("judas") || s.includes("asian_sweep") || s.includes("frankfurt")) {
     return MODEL_META_REGISTRY.judas_swing;
   }
@@ -170,6 +196,9 @@ export function resolveModelMeta(input) {
   }
   if (s.includes("po3") || s.includes("daily_cycle") || s.includes("power_of_3") || s.includes("midnight")) {
     return MODEL_META_REGISTRY.po3_daily_cycle;
+  }
+  if (s.includes("pdh") || s.includes("pdl") || s.includes("previous_day")) {
+    return MODEL_META_REGISTRY.pdh_pdl_trap;
   }
   if (s.includes("turtle") || s.includes("soup") || s.includes("raid")) {
     return MODEL_META_REGISTRY.turtle_soup;

@@ -20,7 +20,7 @@ import {
 import { normalizeCandles } from "../lib/candleNormalization.js";
 import { getEetTime, getTradingDateString, getEetOffsetSec, getTradingDayKey, getEetDayOfWeek } from "../lib/time.js";
 import { BiasEnginePrimitive } from "../lib/bias/primitive.js";
-import { getSymbolZoom, saveSymbolZoom } from "../lib/chart/zoomMemory.js";
+import { getSymbolZoom, saveSymbolZoom, getLastActiveZoom, saveLastActiveZoom } from "../lib/chart/zoomMemory.js";
 
 const TF_SEC = {
   M1: 60, "1M": 60,
@@ -252,6 +252,7 @@ export default function ChartPanel({
   isActive = true, onOpenSettings, biasData,
   storageKey,
   persistRemote = true,
+  isLooping = false,
 }) {
   const wrapRef = useRef(null);
   const chartRef = useRef(null);
@@ -288,6 +289,7 @@ export default function ChartPanel({
   const staleStreakRef = useRef(0); // Tracks consecutive stale/offline occurrences to suppress false alarms
   const programmaticRangeRef = useRef(null);
   const isSettingRangeRef = useRef(false);
+  const lastPositionRef = useRef(null); // { visibleBars: number, rightOffset: number }
 
   const [chartReady, setChartReady] = useState(false);
   const [isScrolledLeft, setIsScrolledLeft] = useState(false);
@@ -694,12 +696,17 @@ export default function ChartPanel({
         const defaultVisibleBars = isMobile ? 60 : 80;
         const defaultRightOffset = isMobile ? 8 : 12;
 
-        const savedZoom = getSymbolZoom(symbol, tf);
-        const visibleBars = (savedZoom?.visibleBars >= 10 && savedZoom?.visibleBars <= 2500)
-          ? savedZoom.visibleBars
+        // In loop mode, strictly preserve the last active position from the previous chart ("as same as last position")
+        // In normal mode, prefer current chart position -> saved symbol zoom -> last active zoom -> default
+        const targetZoom = isLooping
+          ? (lastPositionRef.current || getLastActiveZoom() || getSymbolZoom(symbol, tf, { preferLastActive: true }) || { visibleBars: defaultVisibleBars, rightOffset: defaultRightOffset })
+          : (lastPositionRef.current || getSymbolZoom(symbol, tf) || getLastActiveZoom() || { visibleBars: defaultVisibleBars, rightOffset: defaultRightOffset });
+
+        const visibleBars = (targetZoom?.visibleBars >= 10 && targetZoom?.visibleBars <= 2500)
+          ? targetZoom.visibleBars
           : defaultVisibleBars;
-        const rightOffset = (savedZoom?.rightOffset != null && savedZoom?.rightOffset >= -50 && savedZoom?.rightOffset <= 150)
-          ? savedZoom.rightOffset
+        const rightOffset = (targetZoom?.rightOffset != null && targetZoom?.rightOffset >= -50 && targetZoom?.rightOffset <= 150)
+          ? targetZoom.rightOffset
           : defaultRightOffset;
 
         const from = Math.max(0, cleanBars.length - visibleBars);
@@ -709,10 +716,22 @@ export default function ChartPanel({
         chartRef.current?.timeScale().setVisibleLogicalRange({ from, to });
         setTimeout(() => {
           isSettingRangeRef.current = false;
-          if (chartRef.current) {
-            try { chartRef.current.priceScale("right").applyOptions({ autoScale: false }); } catch {}
-          }
         }, 120);
+      } else if (!isScrolledLeft && chartRef.current) {
+        // If background silent fetch added bars and user is anchored to live edge, keep the live edge in view
+        const currentRange = chartRef.current.timeScale().getVisibleLogicalRange();
+        if (currentRange) {
+          const isMobile = typeof window !== "undefined" && window.innerWidth <= 768;
+          const targetZoom = lastPositionRef.current || getSymbolZoom(symbol, tf) || getLastActiveZoom();
+          const visibleBars = targetZoom?.visibleBars || Math.round(currentRange.to - currentRange.from);
+          const rightOffset = targetZoom?.rightOffset ?? (isMobile ? 8 : 12);
+          const from = Math.max(0, cleanBars.length - visibleBars);
+          const to = cleanBars.length + rightOffset;
+          isSettingRangeRef.current = true;
+          programmaticRangeRef.current = { from, to };
+          chartRef.current.timeScale().setVisibleLogicalRange({ from, to });
+          setTimeout(() => { isSettingRangeRef.current = false; }, 120);
+        }
       }
 
       // Ensure drawings are redrawn after the time scale has applied the new range
@@ -731,7 +750,7 @@ export default function ChartPanel({
     } finally {
       setLoading(false);
     }
-  }, [symbol, tf]);
+  }, [symbol, tf, isLooping, isScrolledLeft]);
 
   const loadBars = useCallback(async (key, genId, isSilent = false, forceRefresh = false, requestedCount = null) => {
     const [sym, curTf] = key.split(":");
@@ -972,6 +991,19 @@ export default function ChartPanel({
 
     // Detect cross-symbol change vs pure timeframe switch
     const isSymbolChange = lastSymbolRef.current !== symbol;
+    if (isSymbolChange && chartRef.current && barsRef.current?.length > 0) {
+      try {
+        const curRange = chartRef.current.timeScale().getVisibleLogicalRange();
+        if (curRange && Number.isFinite(curRange.from) && Number.isFinite(curRange.to)) {
+          const span = curRange.to - curRange.from;
+          const total = barsRef.current.length;
+          const rightOffset = Math.round(curRange.to - total);
+          const visibleBars = Math.max(10, Math.round(span - Math.max(0, rightOffset)));
+          lastPositionRef.current = { visibleBars, rightOffset };
+          saveSymbolZoom(lastSymbolRef.current, tf, { visibleBars, rightOffset });
+        }
+      } catch {}
+    }
     lastSymbolRef.current = symbol;
 
     if (retryTimerRef.current) {
@@ -1822,10 +1854,11 @@ export default function ChartPanel({
               rightOffset = Math.round(range.to - totalBars);
               visibleBars = Math.max(10, Math.round(span - Math.max(0, rightOffset)));
             } else {
-              const existing = getSymbolZoom(symbol, tf);
+              const existing = lastPositionRef.current || getSymbolZoom(symbol, tf);
               rightOffset = existing?.rightOffset ?? (isMobile ? 8 : 12);
               visibleBars = Math.max(10, Math.round(span - Math.max(0, rightOffset)));
             }
+            lastPositionRef.current = { visibleBars, rightOffset };
             saveSymbolZoom(symbol, tf, { visibleBars, rightOffset });
           }
         }

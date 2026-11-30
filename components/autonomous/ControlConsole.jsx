@@ -112,10 +112,13 @@ export const DEFAULT_MODEL_THRESHOLDS = {
   ote_continuation: { minConviction: 75, minConfluence: 65, minRR: 2.0, requireSmt: false },
   silver_bullet: { minConviction: 62, minConfluence: 65, minRR: 1.5, requireSmt: false },
   displacement_breakout: { minConviction: 78, minConfluence: 70, minRR: 2.0, requireSmt: false },
-  judas_swing: { minConviction: 60, minConfluence: 65, minRR: 2.0, requireSmt: false },
+  judas_swing: { minConviction: 60, minConfluence: 65, minRR: 1.8, requireSmt: false },
+  ny_judas_drive: { minConviction: 60, minConfluence: 65, minRR: 1.8, requireSmt: false },
+  pdh_pdl_trap: { minConviction: 60, minConfluence: 65, minRR: 1.8, requireSmt: false },
   smt_divergence_sweep: { minConviction: 60, minConfluence: 70, minRR: 2.0, requireSmt: true },
   fvg_rejection: { minConviction: 65, minConfluence: 65, minRR: 2.0, requireSmt: false },
   po3_daily_cycle: { minConviction: 60, minConfluence: 65, minRR: 2.0, requireSmt: false },
+  ifvg_reclaim: { minConviction: 60, minConfluence: 65, minRR: 1.0, requireSmt: false },
 };
 
 export const FALLBACK_ENTRY_MODELS = [
@@ -125,10 +128,13 @@ export const FALLBACK_ENTRY_MODELS = [
   { id: "ote_continuation", name: "OTE Trend Expansion", badge: "OTE Sweetspot", description: "Aligned impulse → .618–.786 retracement with an embedded valid FVG/OB." },
   { id: "silver_bullet", name: "ICT Silver Bullet Window", badge: "Silver Bullet", description: "London 10–11 or NY 17–18 EET only; in-window displacement and opposing unconsumed session target." },
   { id: "displacement_breakout", name: "Displacement Momentum Breakout (Deprecated)", badge: "Momentum Breakout", description: "Disabled: Retail momentum chase that buys tops and sells bottoms." },
-  { id: "judas_swing", name: "London Judas Swing Reversal", badge: "Judas Swing", description: "London Open (07:00-09:30 UTC) false raid of Asian Range or PDH/PDL with 15M displacement MSS reversal back into HTF trend." },
+  { id: "judas_swing", name: "Macro-Aligned Asian Judas Drive", badge: "Asian Judas", description: "Frankfurt & London Open (08:00-13:00 EET) Asian Range false sweep with 15M displacement MSS reversal back into HTF macro trend direction." },
+  { id: "ny_judas_drive", name: "Macro-Aligned New York Judas Drive", badge: "NY Judas", description: "New York AM Open (15:30-18:30 EET) London Range false sweep with 15M displacement MSS reversal back into HTF macro trend direction." },
+  { id: "pdh_pdl_trap", name: "Previous Day High/Low Breakout Trap", badge: "PDH/PDL Trap (Grade B)", description: "Grade B Secondary Model: London/NY false sweep of Previous Day High/Low with 15M displacement MSS reversal targeting opposing daily boundary." },
   { id: "smt_divergence_sweep", name: "SMT Intermarket Sweep", badge: "SMT Divergence", description: "Liquidity extreme raid accompanied by contemporaneous non-confirmation divergence from correlated benchmark partner." },
   { id: "fvg_rejection", name: "Virgin FVG Volume Imbalance Rejection (Deprecated)", badge: "FVG Rejection", description: "Disabled: Momentum chase that buys tops / sells drops without structural discount or liquidity sweep." },
   { id: "po3_daily_cycle", name: "Power of 3 Daily Cycle", badge: "PO3 Cycle", description: "NY Midnight / Daily Open manipulation into discount/premium followed by 15M displacement reclaim." },
+  { id: "ifvg_reclaim", name: "Inversion FVG Reclaim", badge: "iFVG Reclaim", description: "Displaced invalidation of opposing FVG in macro trend direction with retest limit." },
 ];
 
 export const CATEGORY_PROFILE_KEYS = new Set([
@@ -201,8 +207,8 @@ export default memo(function ControlConsole({
     minRunwayPct: config.minRunwayPct ?? 15,
     confluenceThreshold: config.confluenceThreshold ?? 60,
     maxConcurrentTrades: config.maxConcurrentTrades ?? 10,
-    minRR: config.minRR ?? 1.8,
-    propFirmMinRR: config.propFirmMinRR ?? 1.5,
+    minRR: config.minRR ?? 1.0,
+    propFirmMinRR: config.propFirmMinRR ?? 1.0,
     riskPerTradePct: config.riskPerTradePct ?? 1,
     enforceDollarRiskCaps: config.enforceDollarRiskCaps ?? false,
     measureRiskInR: config.measureRiskInR ?? true,
@@ -1092,7 +1098,7 @@ export default memo(function ControlConsole({
                     • <strong>Default Leg (MG1)</strong>: At 50% TP distance, books 40% lot size &amp; moves SL to breakeven; 60% runner continues to full TP. (Swing setups exempt from 5R clamp).
                   </div>
                   <div style={{ marginTop: 3 }}>
-                    • <strong>Prop-Firm Safe (MG2)</strong>: Short 1.5R–2.5R TP bracket. 1.0R halves risk (-0.5R); 1.5R moves SL to breakeven (full exit if TP is 1.5R); full exit at TP.
+                    • <strong>Option B Trade Management (MG2)</strong>: Relaxed Breakeven at +2.0R to give deep session re-tests breathing room without choking winners. Structural targets expand up to 5.0R for Judas models. Overnight CFD holding enabled.
                   </div>
                   <div style={{ color: "var(--muted)", marginTop: 5, fontSize: 10 }}>
                     Every qualified setup executes both legs simultaneously on MT5 with institutional magic numbers and comments.

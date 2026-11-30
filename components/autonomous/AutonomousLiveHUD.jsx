@@ -1815,7 +1815,7 @@ export default function AutonomousLiveHUD({
                         >
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                             <span style={{ fontWeight: 800, color: "var(--purple, #c084fc)", fontSize: 9 }}>
-                              PROP-FIRM SAFE (1.5R–3.0R)
+                              DYNAMIC STRUCTURAL TARGET
                             </span>
                             {(setup.magicNumber || propLeg?.magicNumber || propLeg?.routing?.magicNumber) && (
                               <span style={{ color: "var(--purple, #c084fc)", fontSize: 9 }}>⚡ MT5 #{setup.magicNumber || propLeg?.magicNumber || propLeg?.routing?.magicNumber}</span>
