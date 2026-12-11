@@ -14,7 +14,7 @@
 `lib/bias/adaptive.js` (151 lines) is the new control kernel. It adds causal ATR, volatility regime, efficiency ratio, adaptive legs, signal decay and conviction — all computed only from closed bars, no lookahead. The upgraded micros consume it, so the bias engine now scales its own windows and thresholds with the tape instead of using fixed constants:
 
 - `lib/bias/structure.js`, `lib/bias/reversals.js`, `lib/bias/liquidity.js`, `lib/bias/ranges.js`, `lib/bias/retracement.js`, `lib/bias/institutional.js`, `lib/bias/volume.js`, `lib/bias/lenses.js`, `lib/bias/playbook.js`, `lib/bias/engine.js`, `lib/bias/adaptive.js`.
-- Tests: `test_adaptive_kernel.mjs` (270 lines, 8 groups) plus the existing `bias-v4-test.mjs` and the structure/reversal/zones/liquidity/ranges/retracement/institutional/lens suites.
+- Tests: `test_adaptive_kernel.mjs` (270 lines, 8 groups) plus `bias-v4-test.mjs`, `test_reversals_audit.mjs`, `test_zones_audit.mjs`, `test_liquidity_audit.mjs`, `test_htf_liquidity_audit.mjs`, `test_ranges_audit.mjs`, `test_noise_immune_dealing_range.mjs`, `test_retracement_engine.mjs`, `test_institutional_audit.mjs`, `test_lens_ensemble_audit.mjs`, `test_master_bias_brain.mjs` — 12 suites, all green on the branch head.
 
 Two real defects were fixed during the QA pass: `sessionVolRatio` returned null on every call because the session key was an object rather than an id (`lib/bias/volume.js:159`), and a stale comment claimed behaviour the code no longer had (`lib/bias/adaptive.js:53`).
 
@@ -130,7 +130,7 @@ Decisions already made: the candidate object contract stays as-is — add `convi
 
 ## 6. Status and open items
 
-- Bias engine v2: **done and on this branch** (12 files, committed at `9c7be72`). Tests green as of the QA pass (13 bias suites, `bias-v4-test.mjs` ALL PASS, `test_adaptive_kernel.mjs` 8/8 groups).
+- Bias engine v2: **done and on this branch** (12 files, committed at `9c7be72`). 12 of the 13 bias suites are green on this branch head (list in section 7); the 13th, `scripts/test_step_bias.mjs`, cannot run without `quant_service/data/*.json`, which is not in the repository.
 - Entry layer v2: **not started.** No file under `lib/autonomous/` has been modified. `PRE_REGISTERED.md` has not been written yet.
 - First three actions for the next run: (a) write and commit `docs/evidence/PRE_REGISTERED.md` from section 4, (b) rebuild and re-verify the replay harness (see below), (c) run the evidence scripts that fill section 4 — no entry-layer code changes until the gates answer.
 - Open: the replay harness is **not in this repository**. It lived at `/tmp/bt` (`prep2.py`, `run.mjs`, `analyze.mjs`) with data at `/tmp/btdata/XAU_M1.csv`. Both are ephemeral and gone in a new session; they must be rebuilt. Data sources used: [Gold M1 2020-2025](https://github.com/parshant65-lang/Gold-XAUUSD-1m-2020-2025-Historical-Data) and [xauusd-data 2026](https://github.com/Sai310421/xauusd-data) (the latter is mid-quote, for strategy comparison rather than deployment numbers). No candle data exists in the repo tree.
@@ -142,10 +142,13 @@ Decisions already made: the candidate object contract stays as-is — add `convi
 
 ```bash
 cd TradeSpace_opus
-node --check lib/bias/adaptive.js          # syntax gate on changed bias files
-node bias-v4-test.mjs                       # core bias suite
-node test_adaptive_kernel.mjs               # adaptive kernel, 8 groups
-node test_structure_audit.mjs               # + reversal/zones/liquidity/ranges/retracement/institutional/lens suites
+node --check lib/bias/adaptive.js                          # syntax gate on changed bias files
+node bias-v4-test.mjs                                      # core bias suite
+node test_adaptive_kernel.mjs                              # adaptive kernel, 8 groups
+node test_reversals_audit.mjs                              # + zones, liquidity, htf_liquidity, ranges,
+node test_noise_immune_dealing_range.mjs                   #   retracement, institutional, lens_ensemble,
+node test_master_bias_brain.mjs                            #   master_bias_brain
+node scripts/test_step_bias.mjs                            # needs quant_service/data/*.json (not in repo)
 ```
 
 Per `AGENTS.md:51`, do not run `npm run build` or `npm run dev` autonomously — the project owner handles builds and the dev server.
