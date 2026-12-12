@@ -363,6 +363,99 @@ function CenterBar({ value, height = 4 }) {
   );
 }
 
+// ---------- top-down verdict (leg-based pipeline) ----------
+// Renders only when the leg-based pipeline ran for this symbol (BIAS_ENGINE=shadow
+// or topdown). It is deliberately additive: every legacy number above it stays
+// exactly as it was, so the two can be compared side by side during shadow mode.
+function TopDownCard({ td, legacyScore = null }) {
+  if (!td) return null;
+  const v = td.verdict ?? td;
+  const thesis = v.thesis ?? td.thesis ?? null;
+  if (!v) return null;
+
+  const dirWord = v.biasDir > 0 ? "LONG" : v.biasDir < 0 ? "SHORT" : "NEUTRAL";
+  const dirCol = v.biasDir > 0 ? "var(--green)" : v.biasDir < 0 ? "var(--red)" : "var(--muted)";
+  const phase = String(v.phase ?? td.phase ?? "NO_DATA");
+  const risky = phase === "AT_RISK" || phase === "INVALIDATED" || phase === "NO_DATA";
+  const phaseCol = phase === "INVALIDATED" ? "var(--muted)" : risky ? "var(--orange)" : "var(--accent)";
+
+  const h = td.heading ?? null;
+  const leg = thesis?.leg ?? null;
+  const trig = thesis?.trigger ?? null;
+  const inv = thesis?.invalidation?.level ?? null;
+  const tgt = thesis?.target?.price ?? null;
+  const explanation = td.explanation ?? v.explanation ?? null;
+  const breakdown = td.breakdown ?? v.breakdown ?? [];
+  const divergence = typeof legacyScore === "number" ? Math.round(Math.abs((v.score ?? 0) - legacyScore)) : null;
+
+  const htfBits = [];
+  if (h?.structure?.D1) htfBits.push(`D1 ${h.structure.D1.dir > 0 ? "up" : h.structure.D1.dir < 0 ? "down" : "flat"}`);
+  if (h?.structure?.H4) htfBits.push(`H4 ${h.structure.H4.dir !== 0 ? (h.structure.H4.dir > 0 ? "up" : "down") : "no break"}`);
+
+  return (
+    <div style={{ background: "var(--panel-2)", border: "1px solid var(--border)", borderRadius: 6, padding: "7px 9px", margin: "2px 0 8px" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 6px", marginBottom: 4 }}>
+        <span className="muted" style={{ fontSize: 9, textTransform: "uppercase", letterSpacing: 0.5 }}>Top-down</span>
+        <span style={{ fontSize: 8.5, fontWeight: 700, padding: "1px 5px", borderRadius: 3, background: "rgba(255,255,255,0.06)", color: phaseCol }}>
+          {phase.replace(/_/g, " ")}
+        </span>
+        <span className="num" style={{ fontSize: 10, fontWeight: 700, color: dirCol }}>{dirWord}</span>
+        <span className="num" style={{ fontSize: 9, color: "var(--muted)" }}>{v.conviction ?? 0}/100</span>
+        {divergence != null && divergence >= 5 && (
+          <span title={`Legacy score ${fmtS(legacyScore)} differs from the top-down score ${fmtS(v.score ?? 0)}`}
+            style={{ fontSize: 8, fontFamily: "monospace", color: "var(--orange)", background: "rgba(255,152,0,0.12)", padding: "0 3px", borderRadius: 2 }}>
+            Δ{divergence}
+          </span>
+        )}
+      </div>
+
+      {htfBits.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 8px", fontSize: 9, marginBottom: 3 }}>
+          <span className="muted">Heading</span>
+          <span className="num" style={{ color: "var(--text)" }}>{htfBits.join(" · ")}</span>
+          {h?.regime && <span className="muted">{h.regime}</span>}
+        </div>
+      )}
+
+      {leg && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 8px", fontSize: 9, marginBottom: 3 }}>
+          <span className="muted">Leg</span>
+          <span className="num" style={{ color: "var(--text)" }}>
+            {leg.tf} {leg.kind}{Number.isFinite(leg.retraceDepth) ? ` ${(leg.retraceDepth * 100).toFixed(1)}%` : ""}
+          </span>
+          {leg.stance && <span className="muted">{String(leg.stance).replace(/-/g, " ")}</span>}
+        </div>
+      )}
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 10px", fontSize: 9, marginBottom: 3 }}>
+        <span className="muted">Trigger</span>
+        <span className="num" style={{ color: trig ? dirCol : "var(--muted)" }}>
+          {trig ? `${trig.tf} ${trig.micro}` : "none yet"}
+        </span>
+        {Number.isFinite(inv) && <span className="muted">inval <span className="num" style={{ color: "var(--text)" }}>{fmtS(inv)}</span></span>}
+        {Number.isFinite(tgt) && <span className="muted">target <span className="num" style={{ color: "var(--text)" }}>{fmtS(tgt)}</span></span>}
+      </div>
+
+      {explanation && (
+        <div style={{ fontSize: 9, lineHeight: 1.35, color: "var(--muted)", marginBottom: breakdown.length ? 4 : 0 }}>
+          {explanation}
+        </div>
+      )}
+
+      {breakdown.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 6px", fontSize: 8 }}>
+          {breakdown.map((b, i) => (
+            <span key={`${b.component}-${i}`} title={b.reason}
+              style={{ fontFamily: "monospace", color: b.points >= 0 ? "var(--green)" : "var(--red)" }}>
+              {b.component} {b.points > 0 ? "+" : ""}{b.points}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function BrainCard({ brain }) {
   if (!brain) return null;
   const isLong = brain.action === "READY_FOR_LONG";
@@ -628,6 +721,9 @@ function SymbolRow({ r, expanded, onToggle, onJump }) {
         <div style={{ padding: "0 12px 10px 18px", fontSize: 10.5 }}>
           {/* Market Brain Synthesis */}
           <BrainCard brain={r.brain} />
+
+          {/* Top-down leg-based verdict, when the pipeline ran for this symbol */}
+          <TopDownCard td={r.topdown ?? r.topdownBias} legacyScore={r.score} />
 
           {/* HTF FVG & Liquidity context */}
           <HTFContextView htfFvg={r.htfFvg} htfLiq={r.htfLiquidity} />
