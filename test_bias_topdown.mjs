@@ -31,6 +31,7 @@ import {
   POOL_KINDS,
   computeHeading,
   computeLegs,
+  filterLegs,
   computeLegScope,
   runMicros,
   synthesize,
@@ -519,6 +520,30 @@ const poolsAbove = stalePools.lows.filter((p) => p.price > staleLow.price + 0.1)
 ok(
   Boolean(staleLow) && Math.abs(staleLow.sweptPrice - poolsAbove[0].price) < 1e-6,
   `the sweep is judged against the pool immediately in front of it (${staleLow?.sweptPrice}, not ${poolsAbove[1]?.price})`,
+);
+
+// ---- 15. the leg filter always terminates --------------------------------
+// A last leg under the floor merges back into its neighbour, and that merge
+// spans the neighbour's origin. When the union is still under the floor the
+// merge has to consume the neighbour, or it rebuilds the identical leg and the
+// filter never returns (seen on 2026-03-09 XAUUSD).
+console.log("\n-- 15. the leg filter always terminates --");
+const mkLeg = (i0, p0, i1, p1) => {
+  const dir = Math.sign(p1 - p0);
+  const start = { time: 1765512000 + i0 * 14400, price: p0, i: i0 };
+  const end = { time: 1765512000 + i1 * 14400, price: p1, i: i1 };
+  return {
+    tf: "H4", dir, start, end, sizePoints: Math.abs(p1 - p0), bars: i1 - i0,
+    confirmedAt: end.time, id: legId({ tf: "H4", startTime: start.time, endTime: end.time, dir }),
+  };
+};
+const stuck = [mkLeg(0, 1000, 10, 1120), mkLeg(10, 1120, 20, 1070)];
+const t0 = Date.now();
+const collapsed = filterLegs(stuck, 100);
+ok(Date.now() - t0 < 2000, `a sub-floor last leg whose merge is also sub-floor terminates (${Date.now() - t0}ms)`);
+ok(
+  collapsed.length === 1 && Math.abs(collapsed[0].sizePoints - 70) < 1e-6,
+  `the neighbour is absorbed instead of overlapped (${collapsed.length} leg, ${collapsed.map((l) => l.sizePoints).join(", ")})`,
 );
 
 console.log(failed ? `\n${failed} FAILED` : "\nALL TOP-DOWN CHECKS PASS");
