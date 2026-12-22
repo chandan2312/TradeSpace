@@ -950,6 +950,7 @@ export default function Dashboard() {
     const now = Date.now();
     if (autonomousLoadingRef.current) return;
     if (!force && (now - lastAutoLoadTimeRef.current < 15_000)) return;
+    if (force && (now - lastAutoLoadTimeRef.current < 500)) return;
     lastAutoLoadTimeRef.current = now;
     autonomousLoadingRef.current = true;
     try {
@@ -1107,7 +1108,7 @@ export default function Dashboard() {
           loadWatchlists();
           loadAutonomousTrades();
         }
-        if (msg.type === "autonomous_changed") loadAutonomousTrades();
+        if (msg.type === "autonomous_changed") loadAutonomousTrades(true);
         if (msg.type === "execution_update" && typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("ts_execution_update", { detail: msg }));
         }

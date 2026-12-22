@@ -1569,6 +1569,7 @@ def handle_history(payload):
                 "time_msc": getattr(d, "time_msc", None),
                 "type": "BUY" if getattr(d, "type", -1) == getattr(mt5, "DEAL_TYPE_BUY", 0) else "SELL" if getattr(d, "type", -1) == getattr(mt5, "DEAL_TYPE_SELL", 1) else "OTHER",
                 "entry": getattr(d, "entry", None),
+                "reason": getattr(d, "reason", None),
                 "magic": getattr(d, "magic", None),
                 "position_id": getattr(d, "position_id", None),
                 "volume": getattr(d, "volume", None),
