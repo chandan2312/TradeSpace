@@ -1680,7 +1680,7 @@ def handle_state(payload):
     if raw_orders is None:
         raw_orders = []
     with journal_connection() as conn:
-        rows = conn.execute("SELECT request_id,state,response FROM requests WHERE created>=?", ((now - timedelta(days=7)).timestamp(),)).fetchall()
+        rows = conn.execute("SELECT request_id,state,response FROM requests WHERE created>=?", ((now - timedelta(days=max(7, days))).timestamp(),)).fetchall()
     requests_list = []
     for r in rows:
         resp = None
