@@ -194,14 +194,9 @@ export default memo(function ControlConsole({
     executionMode: config.executionMode ?? "paper",
     scanIntervalMinutes: config.scanIntervalMinutes ?? (config.fastScheduleConfig?.fastIntervalMinutes ?? 5),
     liveTrading: config.liveTrading ?? false,
-    horizonMode: config.horizonMode ?? "adaptive",
-    enableScalpHorizon: config.enableScalpHorizon ?? config.enabledHorizons?.scalp ?? false,
+    horizonMode: config.horizonMode ?? "day",
     enabledHorizons: {
-      swing: true,
-      day: true,
-      scalp: false,
-      ...(config.enabledHorizons || {}),
-      ...(config.enableScalpHorizon !== undefined ? { scalp: config.enableScalpHorizon } : {}),
+      day: config.enabledHorizons?.day !== false,
     },
     minConviction: config.minConviction ?? 60,
     minRunwayPct: config.minRunwayPct ?? 15,
@@ -596,7 +591,6 @@ export default memo(function ControlConsole({
     setSaving(true);
     setError(null);
     try {
-      const isScalp = Boolean(form.enabledHorizons?.scalp);
       const cleanedSlots = { ...form.symbolTimeSlots };
       for (const k of Object.keys(cleanedSlots)) {
         if (CATEGORY_PROFILE_KEYS.has(k) || /_INDICES$|_FOREX$|_CRYPTO$/i.test(k)) {
@@ -608,11 +602,8 @@ export default memo(function ControlConsole({
       await onSaveConfig({
         ...form,
         scanIntervalMinutes: form.scanIntervalMinutes,
-        enableScalpHorizon: isScalp,
         enabledHorizons: {
           day: form.enabledHorizons?.day !== false,
-          swing: Boolean(form.enabledHorizons?.swing),
-          scalp: isScalp,
         },
         allowedTimeSlots: { ...form.allowedTimeSlots, dead_zone: false },
         deletedTimeSlots: form.deletedTimeSlots || [],
