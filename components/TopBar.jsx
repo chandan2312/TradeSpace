@@ -120,12 +120,46 @@ export default function TopBar({
 
   const toggleSync = (key) => setSyncOpts(prev => ({ ...prev, [key]: !prev[key] }));
 
-  // Autonomous Trades Telemetry for TopBar status badge
-  const activeAutoTrades = (autonomousTrades || []).filter((t) =>
-    ["active", "managing", "closing", "open", "filling", "armed_fill"].includes(t.status)
+  // Autonomous Trades Telemetry for TopBar status chips (strictly separated: Live filled vs Limit/Staged)
+  const isPropTrade = (t) =>
+    Boolean(
+      t.isPropFirm ||
+      t.managementLogic === "prop_firm_safe" ||
+      t.legId === "prop_firm" ||
+      t.legType === "prop_firm" ||
+      /:MG2:|:PROP:|PROP_FIRM/i.test(String(t.brokerComment || ""))
+    );
+  const dedupeAutoLegs = (list) => {
+    const byGroup = new Map();
+    const ungrouped = [];
+    for (const t of list) {
+      const groupKey = t.groupId || (t.fingerprint ? String(t.fingerprint).replace(/_prop$/, "") : null);
+      if (groupKey) {
+        const prev = byGroup.get(groupKey);
+        if (!prev || (isPropTrade(prev) && !isPropTrade(t))) {
+          byGroup.set(groupKey, t);
+        }
+      } else {
+        ungrouped.push(t);
+      }
+    }
+    return [...byGroup.values(), ...ungrouped];
+  };
+
+  const liveAutoTrades = (autonomousTrades || []).filter((t) =>
+    t && (
+      ["active", "managing", "closing", "open", "filling", "armed_fill"].includes(t.status) ||
+      (t.status === "reconciling" && Boolean(t.filledAt))
+    )
+  );
+  const limitAutoTrades = (autonomousTrades || []).filter((t) =>
+    t && (
+      ["pending", "placing"].includes(t.status) ||
+      (t.status === "reconciling" && !t.filledAt)
+    )
   );
   const stagedAutoTrades = (autonomousTrades || []).filter((t) =>
-    ["staged", "confirming", "armed"].includes(t.status)
+    t && ["staged", "confirming", "armed"].includes(t.status)
   );
 
   const symbolStagedTrades = stagedAutoTrades.filter((t) => {
@@ -144,22 +178,29 @@ export default function TopBar({
   });
   const symbolRadarCount = symbolRadarPairs.length;
 
-  // Cockpit badge should strictly display tradeDefault trades (not combine tradeProp & tradeDefault, which doubles R)
-  const isPropTrade = (t) =>
-    Boolean(
-      t.isPropFirm ||
-      t.managementLogic === "prop_firm_safe" ||
-      t.legId === "prop_firm" ||
-      t.legType === "prop_firm" ||
-      /:MG2:|:PROP:|PROP_FIRM/i.test(String(t.brokerComment || ""))
-    );
-  const defaultActiveTrades = activeAutoTrades.filter((t) => !isPropTrade(t));
-  // If tradeDefault trades exist, show only them; if only tradeProp trades exist, fallback to activeAutoTrades
-  const displayAutoTrades = defaultActiveTrades.length > 0 ? defaultActiveTrades : activeAutoTrades;
+  const displayLiveTrades = dedupeAutoLegs(liveAutoTrades);
+  const displayLimitTrades = dedupeAutoLegs(limitAutoTrades);
+  const displayStagedTrades = dedupeAutoLegs(stagedAutoTrades);
+  const liveCount = displayLiveTrades.length;
+  const limitCount = displayLimitTrades.length;
+  const stagedCount = displayStagedTrades.length;
+  const limitStagedCount = limitCount + stagedCount;
+  const limitStagedLabel =
+    limitCount > 0 && stagedCount > 0
+      ? `${limitCount}P/${stagedCount}S`
+      : limitCount > 0
+      ? `${limitCount} Limit`
+      : `${stagedCount} Staged`;
+  const limitStagedTitle =
+    limitCount > 0 && stagedCount > 0
+      ? `Autonomous Orders: ${limitCount} Pending Limit · ${stagedCount} Staged (click to open Cockpit)`
+      : limitCount > 0
+      ? `Autonomous Pending Limit Orders: ${limitCount} (click to open Cockpit)`
+      : `Autonomous Staged Setups: ${stagedCount} (click to open Cockpit)`;
 
   let autoNetR = 0;
   let hasAutoR = false;
-  displayAutoTrades.forEach((t) => {
+  displayLiveTrades.forEach((t) => {
     const tel = tradeRiskTelemetry(t, ticks || {});
     const r = tel.actualR ?? tel.totalR ?? tel.priceR;
     if (r !== null && Number.isFinite(r)) {
@@ -760,65 +801,116 @@ export default function TopBar({
       </button>
 
       <div style={{ display: "flex", gap: 6, marginLeft: "auto", alignItems: "center", flexShrink: 0 }}>
-        {/* Autonomous Live Cockpit Trigger */}
-        <button
-          className="ghost"
-          onClick={onOpenAutoCockpit}
-          title={`Autonomous Cockpit${displayAutoTrades.length > 0 ? ` (${displayAutoTrades.length} Active${hasAutoR ? ` · ${formatR(autoNetR)}` : ""})` : stagedAutoTrades.length > 0 ? ` (${stagedAutoTrades.length} Staged)` : " (Idle)"}`}
-          aria-label="Toggle Autonomous Cockpit"
-          style={{
-            fontSize: 12,
-            padding: "4px 8px",
-            display: "flex",
-            alignItems: "center",
-            gap: 5,
-            borderRadius: 6,
-            border: displayAutoTrades.length > 0
-              ? `1px solid ${isAutoNetProfit ? "rgba(38, 166, 154, 0.45)" : "rgba(239, 83, 80, 0.45)"}`
-              : autoCockpitOpen
-              ? "1px solid var(--border-hi, rgba(255, 255, 255, 0.3))"
-              : "1px solid var(--border)",
-            background: displayAutoTrades.length > 0
-              ? (isAutoNetProfit ? "rgba(38, 166, 154, 0.12)" : "rgba(239, 83, 80, 0.12)")
-              : autoCockpitOpen
-              ? "var(--accent-soft, rgba(255, 255, 255, 0.12))"
-              : "transparent",
-            color: displayAutoTrades.length > 0
-              ? (isAutoNetProfit ? "var(--green)" : "var(--red)")
-              : autoCockpitOpen
-              ? "var(--text)"
-              : "var(--fg)",
-            fontWeight: 600,
-            cursor: "pointer",
-            whiteSpace: "nowrap",
-            flexShrink: 0,
-            transition: "all 0.15s ease",
-          }}
-        >
-          <span
-            style={{
-              width: 7,
-              height: 7,
-              borderRadius: "50%",
-              background: displayAutoTrades.length > 0
-                ? (isAutoNetProfit ? "var(--green)" : "var(--red)")
-                : stagedAutoTrades.length > 0
-                ? "var(--muted)"
-                : "var(--muted)",
-              boxShadow: displayAutoTrades.length > 0
-                ? (isAutoNetProfit ? "0 0 6px var(--green)" : "0 0 6px var(--red)")
-                : "none",
-            }}
-          />
-          <Zap size={13} style={{ color: displayAutoTrades.length > 0 ? (isAutoNetProfit ? "var(--green)" : "var(--red)") : "var(--muted)" }} />
-          {displayAutoTrades.length > 0 ? (
-            <span style={{ fontFamily: "monospace", fontSize: 11 }}>
-              {displayAutoTrades.length}A{hasAutoR ? ` · ${formatR(autoNetR)}` : ""}
-            </span>
-          ) : stagedAutoTrades.length > 0 ? (
-            <span style={{ fontSize: 11, color: "var(--muted)" }}>{stagedAutoTrades.length}S</span>
-          ) : null}
-        </button>
+        {/* Autonomous Live Cockpit Trigger: Separate Live vs Limit/Staged chips */}
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+          {liveCount > 0 && (
+            <button
+              className="ghost"
+              onClick={onOpenAutoCockpit}
+              title={`Autonomous Live Positions: ${liveCount}${hasAutoR ? ` · ${formatR(autoNetR)}` : ""} (click to open Cockpit)`}
+              aria-label={`Autonomous Live Positions: ${liveCount}`}
+              style={{
+                fontSize: 12,
+                padding: "4px 8px",
+                display: "flex",
+                alignItems: "center",
+                gap: 5,
+                borderRadius: 6,
+                border: `1px solid ${isAutoNetProfit ? "rgba(38, 166, 154, 0.45)" : "rgba(239, 83, 80, 0.45)"}`,
+                background: isAutoNetProfit ? "rgba(38, 166, 154, 0.12)" : "rgba(239, 83, 80, 0.12)",
+                color: isAutoNetProfit ? "var(--green)" : "var(--red)",
+                fontWeight: 600,
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+                flexShrink: 0,
+                transition: "all 0.15s ease",
+              }}
+            >
+              <span
+                style={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: "50%",
+                  background: isAutoNetProfit ? "var(--green)" : "var(--red)",
+                  boxShadow: isAutoNetProfit ? "0 0 6px var(--green)" : "0 0 6px var(--red)",
+                }}
+              />
+              <Zap size={12} style={{ color: isAutoNetProfit ? "var(--green)" : "var(--red)" }} />
+              <span style={{ fontFamily: "monospace", fontSize: 11 }}>
+                {liveCount} Live{hasAutoR ? ` · ${formatR(autoNetR)}` : ""}
+              </span>
+            </button>
+          )}
+          {limitStagedCount > 0 && (
+            <button
+              className="ghost"
+              onClick={onOpenAutoCockpit}
+              title={limitStagedTitle}
+              aria-label={limitStagedTitle}
+              style={{
+                fontSize: 12,
+                padding: "4px 8px",
+                display: "flex",
+                alignItems: "center",
+                gap: 5,
+                borderRadius: 6,
+                border: "1px solid rgba(245, 158, 11, 0.45)",
+                background: "rgba(245, 158, 11, 0.12)",
+                color: "#fbbf24",
+                fontWeight: 600,
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+                flexShrink: 0,
+                transition: "all 0.15s ease",
+              }}
+            >
+              <span
+                style={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: "50%",
+                  background: "#fbbf24",
+                  boxShadow: "0 0 5px rgba(245, 158, 11, 0.6)",
+                }}
+              />
+              <Clock size={12} style={{ color: "#fbbf24" }} />
+              <span style={{ fontFamily: "monospace", fontSize: 11 }}>
+                {limitStagedLabel}
+              </span>
+            </button>
+          )}
+          {liveCount === 0 && limitStagedCount === 0 && (
+            <button
+              className="ghost"
+              onClick={onOpenAutoCockpit}
+              title="Autonomous Cockpit (Idle)"
+              aria-label="Toggle Autonomous Cockpit"
+              style={{
+                fontSize: 12,
+                padding: "4px 8px",
+                display: "flex",
+                alignItems: "center",
+                gap: 5,
+                borderRadius: 6,
+                border: autoCockpitOpen
+                  ? "1px solid var(--border-hi, rgba(255, 255, 255, 0.3))"
+                  : "1px solid var(--border)",
+                background: autoCockpitOpen
+                  ? "var(--accent-soft, rgba(255, 255, 255, 0.12))"
+                  : "transparent",
+                color: autoCockpitOpen ? "var(--text)" : "var(--fg)",
+                fontWeight: 600,
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+                flexShrink: 0,
+                transition: "all 0.15s ease",
+              }}
+            >
+              <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--muted)" }} />
+              <Zap size={13} style={{ color: "var(--muted)" }} />
+            </button>
+          )}
+        </div>
 
         {layout === "1" && (
           <button 
@@ -928,16 +1020,27 @@ export default function TopBar({
               style={{
                 fontSize: 11, padding: "6px 8px", display: "flex", alignItems: "center", gap: 5,
                 borderRadius: 6, fontWeight: 700,
-                background: displayAutoTrades.length > 0
+                background: liveCount > 0
                   ? (isAutoNetProfit ? "rgba(38, 166, 154, 0.15)" : "rgba(239, 83, 80, 0.15)")
+                  : limitStagedCount > 0
+                  ? "rgba(245, 158, 11, 0.15)"
                   : "var(--panel-2)",
                 border: "1px solid var(--border)",
-                color: displayAutoTrades.length > 0 ? (isAutoNetProfit ? "var(--green)" : "var(--red)") : "var(--text)",
+                color: liveCount > 0 ? (isAutoNetProfit ? "var(--green)" : "var(--red)") : limitStagedCount > 0 ? "#fbbf24" : "var(--text)",
               }}
             >
               <Zap size={13} style={{ color: "var(--accent)" }} />
               <span>Cockpit</span>
-              {displayAutoTrades.length > 0 && <span style={{ marginLeft: "auto", fontSize: 9 }}>●</span>}
+              {(liveCount > 0 || limitStagedCount > 0) && (
+                <span style={{ marginLeft: "auto", fontSize: 9, fontFamily: "monospace", display: "inline-flex", gap: 4 }}>
+                  {liveCount > 0 && <span style={{ color: isAutoNetProfit ? "var(--green)" : "var(--red)" }}>{liveCount}L</span>}
+                  {limitStagedCount > 0 && (
+                    <span style={{ color: "#fbbf24" }}>
+                      {limitCount > 0 && stagedCount > 0 ? `${limitCount}P/${stagedCount}S` : limitCount > 0 ? `${limitCount}P` : `${stagedCount}S`}
+                    </span>
+                  )}
+                </span>
+              )}
             </button>
             <Link
               href="/autonomous?section=journal"

@@ -301,11 +301,13 @@ export default function AutonomousLiveHUD({
     let totalFloatingUsd = 0;
     let totalFloatingR = 0;
     let hasTelemetry = false;
+    const liveTrades = activeTrades.filter((t) => t.status !== "pending" && t.status !== "placing");
+    const pendingLimitTrades = activeTrades.filter((t) => t.status === "pending" || t.status === "placing");
 
     const tradesToAggregate = defaultActiveTrades.length > 0 ? defaultActiveTrades : activeTrades;
 
     tradesToAggregate.forEach((trade) => {
-      if (trade.status === "pending") return;
+      if (trade.status === "pending" || trade.status === "placing") return;
       const tel = tradeRiskTelemetry(trade, ticks);
       if (tel.floatingUsd !== null) {
         totalFloatingUsd += tel.floatingUsd;
@@ -321,6 +323,8 @@ export default function AutonomousLiveHUD({
       totalUsd: hasTelemetry ? totalFloatingUsd : null,
       totalR: hasTelemetry ? totalFloatingR : null,
       count: tradesToAggregate.length,
+      liveCount: liveTrades.length,
+      pendingCount: pendingLimitTrades.length,
       stagedCount: unifiedStagedSetups.length,
     };
   }, [defaultActiveTrades, activeTrades, unifiedStagedSetups, ticks]);
@@ -895,17 +899,33 @@ export default function AutonomousLiveHUD({
                 </div>
               </div>
 
-              <div style={{ textAlign: "right", fontSize: 11 }}>
-                <span
-                  style={{
-                    fontWeight: 700,
-                    padding: "2px 8px",
-                    borderRadius: 10,
-                    background: "rgba(255, 255, 255, 0.08)",
-                  }}
-                >
-                  {activeTrades.length} Active {activeTrades.length === 1 ? "Trade" : "Trades"}
-                </span>
+              <div style={{ textAlign: "right", fontSize: 11, display: "inline-flex", gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                {netTelemetry.liveCount > 0 && (
+                  <span
+                    style={{
+                      fontWeight: 700,
+                      padding: "2px 8px",
+                      borderRadius: 10,
+                      background: isNetProfit ? "rgba(38, 166, 154, 0.16)" : "rgba(239, 83, 80, 0.16)",
+                      color: isNetProfit ? "var(--green)" : "var(--red)",
+                    }}
+                  >
+                    {netTelemetry.liveCount} Live
+                  </span>
+                )}
+                {netTelemetry.pendingCount > 0 && (
+                  <span
+                    style={{
+                      fontWeight: 700,
+                      padding: "2px 8px",
+                      borderRadius: 10,
+                      background: "rgba(245, 158, 11, 0.16)",
+                      color: "#fbbf24",
+                    }}
+                  >
+                    {netTelemetry.pendingCount} Limit
+                  </span>
+                )}
               </div>
             </div>
           )}
@@ -924,8 +944,8 @@ export default function AutonomousLiveHUD({
             {/* Tab 1: Active Positions */}
             <button
               onClick={() => setTab("active")}
-              title="Active Positions"
-              aria-label="Active Positions"
+              title={`Active Positions (${netTelemetry.liveCount} Live · ${netTelemetry.pendingCount} Limit)`}
+              aria-label={`Active Positions (${netTelemetry.liveCount} Live, ${netTelemetry.pendingCount} Limit)`}
               style={{
                 flex: 1,
                 minWidth: isMobile ? 36 : 70,
