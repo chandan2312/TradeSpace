@@ -133,10 +133,16 @@ update_services() {
   echo -e "${CYAN}${BOLD}=======================================================${NC}\n"
 
   echo -e "${CYAN}[1/3] Pulling latest updates from git...${NC}"
-  git pull origin main
+  if ! git pull origin main; then
+    echo -e "${RED}[✘] git pull failed; aborting update so running services stay untouched.${NC}"
+    return 1
+  fi
 
   echo -e "\n${CYAN}[2/3] Building TradeSpace web application (npm run build)...${NC}"
-  npm run build
+  if ! npm run build; then
+    echo -e "${RED}[✘] npm run build failed; aborting restart so services are not crash-looped.${NC}"
+    return 1
+  fi
 
   echo -e "\n${CYAN}[3/3] Restarting all services (MT5, Bridge, Web)...${NC}"
   restart_services

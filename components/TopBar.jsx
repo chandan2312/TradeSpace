@@ -435,41 +435,83 @@ export default function TopBar({
             <span style={{ fontSize: 8.5, color: "var(--accent)", fontWeight: 700 }}>{eetTz}</span>
           </span>
         )}
-        <button
-          className="ghost"
-          onClick={onOpenAutoCockpit}
-          title="Open Autonomous Cockpit"
-          style={{
-            padding: "4px 8px",
-            fontSize: 11,
-            fontWeight: 600,
-            display: "flex",
-            alignItems: "center",
-            gap: 4,
-            borderRadius: 6,
-            border: displayAutoTrades.length > 0
-              ? `1px solid ${isAutoNetProfit ? "rgba(38, 166, 154, 0.5)" : "rgba(239, 83, 80, 0.5)"}`
-              : autoCockpitOpen
-              ? "1px solid var(--border-hi, rgba(255, 255, 255, 0.3))"
-              : "1px solid var(--border)",
-            background: displayAutoTrades.length > 0
-              ? (isAutoNetProfit ? "rgba(38, 166, 154, 0.15)" : "rgba(239, 83, 80, 0.15)")
-              : autoCockpitOpen
-              ? "var(--accent-soft, rgba(255, 255, 255, 0.12))"
-              : "transparent",
-            color: displayAutoTrades.length > 0
-              ? (isAutoNetProfit ? "var(--green)" : "var(--red)")
-              : autoCockpitOpen
-              ? "var(--text)"
-              : "var(--muted)",
-          }}
-        >
-          <Zap size={12} style={{ color: displayAutoTrades.length > 0 ? (isAutoNetProfit ? "var(--green)" : "var(--red)") : "var(--accent)" }} />
-          <span>{displayAutoTrades.length > 0 ? `${displayAutoTrades.length}A` : "Auto"}</span>
-          {displayAutoTrades.length > 0 && hasAutoR && (
-            <span style={{ fontFamily: "monospace", fontSize: 10 }}>{formatR(autoNetR)}</span>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+          {liveCount > 0 && (
+            <button
+              className="ghost"
+              onClick={onOpenAutoCockpit}
+              title={`Autonomous Live Positions: ${liveCount}${hasAutoR ? ` · ${formatR(autoNetR)}` : ""}`}
+              style={{
+                padding: "4px 6px",
+                fontSize: 10,
+                fontWeight: 600,
+                display: "flex",
+                alignItems: "center",
+                gap: 3,
+                borderRadius: 6,
+                border: `1px solid ${isAutoNetProfit ? "rgba(38, 166, 154, 0.5)" : "rgba(239, 83, 80, 0.5)"}`,
+                background: isAutoNetProfit ? "rgba(38, 166, 154, 0.15)" : "rgba(239, 83, 80, 0.15)",
+                color: isAutoNetProfit ? "var(--green)" : "var(--red)",
+                fontFamily: "monospace",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <Zap size={11} style={{ color: isAutoNetProfit ? "var(--green)" : "var(--red)" }} />
+              <span>{liveCount}L</span>
+              {hasAutoR && <span>{formatR(autoNetR)}</span>}
+            </button>
           )}
-        </button>
+          {limitStagedCount > 0 && (
+            <button
+              className="ghost"
+              onClick={onOpenAutoCockpit}
+              title={limitStagedTitle}
+              style={{
+                padding: "4px 6px",
+                fontSize: 10,
+                fontWeight: 600,
+                display: "flex",
+                alignItems: "center",
+                gap: 3,
+                borderRadius: 6,
+                border: "1px solid rgba(245, 158, 11, 0.5)",
+                background: "rgba(245, 158, 11, 0.15)",
+                color: "#fbbf24",
+                fontFamily: "monospace",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <Clock size={11} style={{ color: "#fbbf24" }} />
+              <span>{limitCount > 0 && stagedCount > 0 ? `${limitCount}P/${stagedCount}S` : limitCount > 0 ? `${limitCount}P` : `${stagedCount}S`}</span>
+            </button>
+          )}
+          {liveCount === 0 && limitStagedCount === 0 && (
+            <button
+              className="ghost"
+              onClick={onOpenAutoCockpit}
+              title="Open Autonomous Cockpit"
+              style={{
+                padding: "4px 8px",
+                fontSize: 11,
+                fontWeight: 600,
+                display: "flex",
+                alignItems: "center",
+                gap: 4,
+                borderRadius: 6,
+                border: autoCockpitOpen
+                  ? "1px solid var(--border-hi, rgba(255, 255, 255, 0.3))"
+                  : "1px solid var(--border)",
+                background: autoCockpitOpen
+                  ? "var(--accent-soft, rgba(255, 255, 255, 0.12))"
+                  : "transparent",
+                color: autoCockpitOpen ? "var(--text)" : "var(--muted)",
+              }}
+            >
+              <Zap size={12} style={{ color: "var(--accent)" }} />
+              <span>Auto</span>
+            </button>
+          )}
+        </div>
 
         <button className="ghost" onClick={() => setMobileMenuOpen(!mobileMenuOpen)} style={{ padding: "4px 8px" }}>
           {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
