@@ -1700,7 +1700,7 @@ def handle_state(payload):
         day_start = now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
     daily = [d for d in history["history"] if float(d.get("time") or 0) >= day_start and d.get("type") in ["BUY", "SELL"]]
     pnl = sum(float(d.get("profit") or 0) + float(d.get("commission") or 0) + float(d.get("swap") or 0) + float(d.get("fee") or 0) for d in daily)
-    order_fields = ["ticket", "position_id", "state", "comment", "symbol", "volume_initial", "volume_current"]
+    order_fields = ["ticket", "position_id", "state", "type", "comment", "symbol", "volume_initial", "volume_current"]
     res = {"ok": True, "positions": positions["positions"], "orders": orders["orders"], "history": history["history"], "account": account["account"], "requests": requests_list, "order_history": [{k: getattr(o, k, None) for k in order_fields} for o in raw_orders], "dailyPnl": pnl, "dayStartEquity": account["account"]["balance"] - pnl, "brokerDayStart": day_start, "at": now.timestamp()}
     with CACHE_LOCK:
         _STATE_CACHE = (now_mono, res, days)
