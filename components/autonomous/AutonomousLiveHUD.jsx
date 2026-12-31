@@ -56,6 +56,7 @@ export default function AutonomousLiveHUD({
   radarPairs: radarPairsProp = [],
   logs: logsProp = [],
   onRefresh,
+  onConfigSaved,
   isOpen: isOpenProp,
   onClose,
   config: configProp,
@@ -164,6 +165,10 @@ export default function AutonomousLiveHUD({
       if (!res.ok || result.ok === false) {
         throw new Error(result.error || result.reason || "Action failed");
       }
+      if (result?.config) {
+        setAuxConfig(result.config);
+        onConfigSaved?.(result.config);
+      }
       setActionMsg({
         type: "success",
         text:
@@ -177,7 +182,7 @@ export default function AutonomousLiveHUD({
       });
       setTimeout(() => setActionMsg(null), 3500);
       if (onRefresh) {
-        onRefresh();
+        await onRefresh(true);
       } else {
         await fetchAuxState(true);
       }
@@ -189,7 +194,7 @@ export default function AutonomousLiveHUD({
     } finally {
       setLoadingAction(null);
     }
-  }, [fetchAuxState, onRefresh]);
+  }, [fetchAuxState, onRefresh, onConfigSaved]);
 
   const handleTogglePower = () => mutate({ action: "toggle" }).catch(() => {});
   const handleToggleLiveTrading = () => mutate({ action: "toggleLive" }).catch(() => {});

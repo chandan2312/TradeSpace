@@ -189,7 +189,7 @@ export default function AutonomousDashboard() {
             } else if (m.type === "autonomous_changed" || m.type === "watchlists_changed" || m.type === "radar_updated") {
               clearTimeout(debounceTimerRef.current);
               debounceTimerRef.current = setTimeout(() => {
-                loadState(false);
+                loadState(m.type === "autonomous_changed");
               }, 300);
             }
           } catch {}
@@ -267,6 +267,9 @@ export default function AutonomousDashboard() {
       });
       const result = await response.json();
       if (!response.ok || result.ok === false) throw new Error(result.error || result.reason || "Autonomous action failed");
+      if (result?.config) {
+        setData((prev) => (prev ? { ...prev, config: result.config } : prev));
+      }
       await loadState(true);
       return result;
     } catch (err) {

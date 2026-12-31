@@ -41,9 +41,11 @@ let lastBackgroundScanTriggerAt = 0;
 let cachedResponsePayload = null;
 let cachedResponseAt = 0;
 let inFlightGetPromise = null;
+let cacheGeneration = 0;
 const CACHE_TTL_MS = 2500; // 2.5s response cache deduplicates rapid client hits
 
 export function invalidateAutonomousRouteCache() {
+  cacheGeneration++;
   cachedResponsePayload = null;
   cachedResponseAt = 0;
 }
@@ -76,6 +78,7 @@ export async function GET() {
     } catch (_) {}
   }
 
+  const reqGeneration = cacheGeneration;
   inFlightGetPromise = (async () => {
     try {
       const config = await getConfig();
@@ -373,8 +376,10 @@ export async function GET() {
         isScanning: !!g._tsAutonomousScanning,
       };
 
-      cachedResponsePayload = payload;
-      cachedResponseAt = Date.now();
+      if (reqGeneration === cacheGeneration) {
+        cachedResponsePayload = payload;
+        cachedResponseAt = Date.now();
+      }
       return payload;
     } finally {
       inFlightGetPromise = null;

@@ -946,15 +946,24 @@ export default function Dashboard() {
   }, [biasEnabled, biasSymbols.join(",")]);
 
   const lastAutoLoadTimeRef = useRef(0);
+  const autoRequestIdRef = useRef(0);
+  const handleAutonomousConfigSaved = useCallback((nextConfig) => {
+    if (!nextConfig || typeof nextConfig !== "object") return;
+    autoRequestIdRef.current++;
+    lastAutoLoadTimeRef.current = 0;
+    setAutonomousState((prev) => ({ ...prev, config: nextConfig }));
+  }, []);
   const loadAutonomousTrades = useCallback(async (force = false) => {
     const now = Date.now();
-    if (autonomousLoadingRef.current) return;
+    if (autonomousLoadingRef.current && !force) return;
     if (!force && (now - lastAutoLoadTimeRef.current < 15_000)) return;
     if (force && (now - lastAutoLoadTimeRef.current < 500)) return;
     lastAutoLoadTimeRef.current = now;
+    const reqId = ++autoRequestIdRef.current;
     autonomousLoadingRef.current = true;
     try {
       const autoRes = await api("/api/autonomous");
+      if (reqId !== autoRequestIdRef.current) return;
       if (autoRes?.ok) {
         setAutonomousState({
           config: autoRes.config || null,
@@ -1000,7 +1009,9 @@ export default function Dashboard() {
         setRadarPairs(autoRes.leaderboard.rankedPairs);
       }
     } catch {} finally {
-      autonomousLoadingRef.current = false;
+      if (reqId === autoRequestIdRef.current) {
+        autonomousLoadingRef.current = false;
+      }
     }
   }, []);
 
@@ -2318,6 +2329,7 @@ export default function Dashboard() {
         universe={autonomousState.universe}
         isScanning={autonomousState.isScanning}
         onRefresh={loadAutonomousTrades}
+        onConfigSaved={handleAutonomousConfigSaved}
         isOpen={autoCockpitOpen}
         onClose={() => setAutoCockpitOpen(false)}
       />

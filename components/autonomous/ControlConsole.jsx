@@ -192,7 +192,8 @@ export default memo(function ControlConsole({
 
   const [form, setForm] = useState(() => ({
     executionMode: config.executionMode ?? "paper",
-    scanIntervalMinutes: config.scanIntervalMinutes ?? (config.fastScheduleConfig?.fastIntervalMinutes ?? 5),
+    scanIntervalMinutes: config.scanIntervalMinutes ?? (config.fastScheduleConfig?.enabled === false ? (config.fastScheduleConfig?.fastIntervalMinutes ?? 5) : "adaptive"),
+    allowedDirections: config.allowedDirections ?? "both",
     liveTrading: config.liveTrading ?? false,
     horizonMode: config.horizonMode ?? "day",
     enabledHorizons: {
@@ -873,14 +874,28 @@ export default memo(function ControlConsole({
                       Scan Cadence (Interval)
                       <select
                         style={{ ...inputStyle, marginTop: 4, fontWeight: 600, color: "var(--fg)" }}
-                        value={String(form.scanIntervalMinutes ?? 5)}
-                        onChange={(event) => change("scanIntervalMinutes", event.target.value === "adaptive" ? "adaptive" : Number(event.target.value))}
+                        value={String(form.scanIntervalMinutes ?? "adaptive")}
+                        onChange={(event) => {
+                          const nextVal = event.target.value === "adaptive" ? "adaptive" : Number(event.target.value);
+                          setForm((prev) => ({
+                            ...prev,
+                            scanIntervalMinutes: nextVal,
+                            fastScheduleConfig: {
+                              ...(prev.fastScheduleConfig || {}),
+                              enabled: nextVal === "adaptive",
+                              ...(nextVal === "adaptive" ? {} : { fastIntervalMinutes: nextVal }),
+                            },
+                          }));
+                        }}
                       >
                         <option value="1">⚡ 1m (Ultra Fast - Session Open)</option>
                         <option value="5">🚀 5m (Standard Fast)</option>
                         <option value="10">⏱️ 10m (Intermediate)</option>
                         <option value="15">☕ 15m (Relaxed / Off-Peak)</option>
                         <option value="adaptive">🔄 Adaptive (Auto 5m peak / 15m lull)</option>
+                        {!["1", "5", "10", "15", "adaptive"].includes(String(form.scanIntervalMinutes ?? "adaptive")) && (
+                          <option value={String(form.scanIntervalMinutes)}>⚙️ {form.scanIntervalMinutes}m (Custom Fixed)</option>
+                        )}
                       </select>
                     </label>
                     <label style={{ color: "var(--muted)", fontSize: 11 }}>
@@ -1613,11 +1628,13 @@ export default memo(function ControlConsole({
                         type="checkbox"
                         checked={form.fastScheduleConfig?.enabled !== false}
                         onChange={(e) => {
+                          const nextEnabled = e.target.checked;
                           setForm((prev) => ({
                             ...prev,
+                            scanIntervalMinutes: nextEnabled ? "adaptive" : (prev.fastScheduleConfig?.fastIntervalMinutes ?? 5),
                             fastScheduleConfig: {
                               ...(prev.fastScheduleConfig || {}),
-                              enabled: e.target.checked,
+                              enabled: nextEnabled,
                             },
                           }));
                         }}
@@ -1639,6 +1656,7 @@ export default memo(function ControlConsole({
                             const val = Math.max(1, Math.min(60, parseInt(e.target.value, 10) || 5));
                             setForm((prev) => ({
                               ...prev,
+                              scanIntervalMinutes: prev.fastScheduleConfig?.enabled === false ? val : prev.scanIntervalMinutes,
                               fastScheduleConfig: { ...(prev.fastScheduleConfig || {}), fastIntervalMinutes: val },
                             }));
                           }}
