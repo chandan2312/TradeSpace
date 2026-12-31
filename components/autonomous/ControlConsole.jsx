@@ -1465,7 +1465,7 @@ export default memo(function ControlConsole({
 
                         {isDeadZone ? (
                           <div style={{ color: "var(--red)", fontSize: 10, padding: "4px 8px", background: "rgba(239, 68, 68, 0.08)", borderRadius: 4 }}>
-                            Hard veto · 23:00 - 01:00 EET · Cannot be enabled or altered
+                            Hard veto · 23:30 - 02:00 EET · Cannot be enabled or altered
                           </div>
                         ) : (
                           <div
@@ -1759,7 +1759,7 @@ export default memo(function ControlConsole({
                       Per-Symbol Trading Slots Matrix
                     </h3>
                     <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
-                      Configure which specific time slots are permitted for each instrument. Multiple slots allowed.
+                      Full per-symbol control — checked slots override global Session Hours defaults (Rollover Dead Zone 23:30–02:00 EET stays protected).
                     </div>
                   </div>
 
@@ -2020,10 +2020,12 @@ export default memo(function ControlConsole({
                         >
                           {CONFIGURABLE_SLOTS.filter((slot) => !(form.deletedTimeSlots || []).includes(slot.id)).map((slot) => {
                             const isChecked = activeSlots.includes(slot.id);
+                            const isGlobalOverride = isChecked && form.allowedTimeSlots?.[slot.id] === false;
 
                             return (
                               <label
                                 key={slot.id}
+                                title={isGlobalOverride ? "Overrides global Session Hours (currently off) for this symbol" : undefined}
                                 style={{
                                   display: "flex",
                                   alignItems: "center",
@@ -2033,7 +2035,7 @@ export default memo(function ControlConsole({
                                   cursor: "pointer",
                                   fontSize: 10,
                                   background: isChecked ? "rgba(56, 189, 248, 0.12)" : "var(--panel)",
-                                  border: `1px solid ${isChecked ? "rgba(56, 189, 248, 0.4)" : "var(--border)"}`,
+                                  border: `1px solid ${isChecked ? (isGlobalOverride ? "rgba(245, 158, 11, 0.55)" : "rgba(56, 189, 248, 0.4)") : "var(--border)"}`,
                                   color: isChecked ? "var(--accent)" : "var(--muted)",
                                   transition: "all 0.12s ease",
                                 }}
@@ -2047,6 +2049,11 @@ export default memo(function ControlConsole({
                                 <div style={{ minWidth: 0, lineHeight: 1.2 }}>
                                   <strong style={{ display: "block", color: isChecked ? "var(--fg)" : "inherit" }}>
                                     {slot.short}
+                                    {isGlobalOverride && (
+                                      <span style={{ marginLeft: 4, fontSize: 8, fontWeight: 700, color: "#f59e0b", textTransform: "uppercase" }}>
+                                        override
+                                      </span>
+                                    )}
                                   </strong>
                                   <span style={{ fontSize: 9, opacity: 0.7 }}>
                                     {(() => {
